@@ -2,6 +2,7 @@ import makeWASocket, {
   BufferJSON,
   DisconnectReason,
   initAuthCreds,
+  fetchLatestWaWebVersion,
   proto,
   downloadMediaMessage,
   getContentType,
@@ -66,6 +67,9 @@ export class WhatsApp implements Sender {
   reconnectAttempt = 0;
   caching = 0;
   historyMode: "full" | "recent" = "full";
+  // WhatsApp rejects a stale web client version with 405; the one bundled in Baileys goes stale.
+  // undefined = not fetched yet, null = fetch failed (use Baileys' bundled version).
+  waVersion: [number, number, number] | null | undefined = undefined;
   readonly history: HistorySync;
   constructor(public store: Store) {
     this.history = new HistorySync(store, {
@@ -174,6 +178,18 @@ export class WhatsApp implements Sender {
   }
   start() {
     if (this.stopping) return;
+    if (this.waVersion === undefined) {
+      // https://github.com/WhiskeySockets/Baileys (fetchLatestWaWebVersion)
+      void fetchLatestWaWebVersion({})
+        .then((r) => {
+          this.waVersion = r.isLatest ? r.version : null;
+        })
+        .catch(() => {
+          this.waVersion = null;
+        })
+        .finally(() => this.start());
+      return;
+    }
     const auth = this.auth();
     this.historyMode = resolveHistoryMode({
       override: process.env.WHATSAPP_HISTORY_MODE,
@@ -191,6 +207,7 @@ export class WhatsApp implements Sender {
     const sock = makeWASocket({
       auth,
       logger,
+      ...(this.waVersion ? { version: this.waVersion } : {}),
       markOnlineOnConnect: false,
       syncFullHistory: historyMode,
       generateHighQualityLinkPreview: false,
@@ -253,6 +270,9 @@ export class WhatsApp implements Sender {
           status?.success &&
           status.data.statusCode === DisconnectReason.loggedOut;
         this.state = loggedOut ? "reauth_required" : "offline";
+        // 405: the web version may have moved on again; fetch it before the next attempt.
+        if (status?.success && status.data.statusCode === 405)
+          this.waVersion = undefined;
         if (!loggedOut && !this.stopping)
           setTimeout(
             () => this.start(),
