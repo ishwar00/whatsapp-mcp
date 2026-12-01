@@ -74,6 +74,8 @@ export const inlineSchema = z.object({
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/zip",
     "text/plain",
+    "text/csv",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ]),
   data: z.string().max(7_000_000),
 });

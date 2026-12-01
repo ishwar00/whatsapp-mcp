@@ -287,7 +287,7 @@ test("single-call text send enforces readable recipient, records in-flight outco
     await f.close();
   }
 });
-test("file_path sends DOCX/PDF/ZIP through actual provider path with exact bytes, caption and filename", async () => {
+test("file_path sends DOCX/PDF/ZIP/CSV/XLSX through actual provider path with exact bytes, caption and filename", async () => {
   const f = fixture();
   try {
     f.wa.connected = true;
@@ -319,6 +319,11 @@ test("file_path sends DOCX/PDF/ZIP through actual provider path with exact bytes
       ],
       ["pdf", "application/pdf"],
       ["zip", "application/zip"],
+      ["csv", "text/csv"],
+      [
+        "xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      ],
     ]) {
       const file = join(f.dir, "proof." + ext),
         bytes = Buffer.from("exact bytes\0\xff", "latin1");
@@ -339,7 +344,7 @@ test("file_path sends DOCX/PDF/ZIP through actual provider path with exact bytes
       assert.equal((await svc.send(f.p, args)).status, "accepted");
       await svc.send(f.p, args);
     }
-    assert.equal(calls, 3);
+    assert.equal(calls, 5);
     writeFileSync(join(f.dir, "bad.exe"), "unsupported");
     for (const [file, code] of [
       [join(f.dir, "missing.pdf"), "file_unavailable"],
@@ -365,7 +370,7 @@ test("file_path sends DOCX/PDF/ZIP through actual provider path with exact bytes
       }),
       (e) => (e as any).code === "media_too_large",
     );
-    assert.equal(calls, 3);
+    assert.equal(calls, 5);
   } finally {
     await f.close();
   }
